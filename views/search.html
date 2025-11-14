@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Search Faculty - Smart Faculty Navigation</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    #suggestion-list { border: 1px solid #ccc; background: #fff; position: absolute; z-index: 99; width: 250px; padding: 0; margin: 0; list-style: none; }
+    #suggestion-list li { padding: 5px 10px; cursor: pointer; }
+    #suggestion-list li:hover { background: #eee; }
+    #navigation-images img { max-width:200px; max-height:120px; margin:10px; vertical-align:middle; }
+    #navigation-images .arrow { font-size:2em; vertical-align:middle; margin:0 12px; }
+  </style>
+</head>
+<body>
+  <div class="form-box">
+    <h2>Search Faculty</h2>
+    <div style="position:relative;">
+      <input id="search-name" type="text" placeholder="Enter Faculty Name" autocomplete="off" oninput="showSuggestions()" />
+      <ul id="suggestion-list"></ul>
+    </div>
+    <button onclick="searchFaculty()">Search</button>
+    <div id="result"></div>
+    <div id="navigation-images"></div>
+  </div>
+  <script>
+    async function showSuggestions() {
+      const name = document.getElementById('search-name').value.trim();
+      const suggestionsUl = document.getElementById('suggestion-list');
+      if (!name) {
+        suggestionsUl.innerHTML = '';
+        return;
+      }
+      const res = await fetch('/search-suggestions?term=' + encodeURIComponent(name));
+      const suggestions = await res.json();
+      suggestionsUl.innerHTML = '';
+      suggestions.forEach(suggestion => {
+        const li = document.createElement('li');
+        li.textContent = suggestion;
+        li.onclick = function() {
+          document.getElementById('search-name').value = suggestion;
+          suggestionsUl.innerHTML = '';
+        };
+        suggestionsUl.appendChild(li);
+      });
+    }
+
+    function getNavigationImages(name) {
+      if (name.toLowerCase().includes('prasad')) {
+        return ['/navigation/1.jpg', '/navigation/2.jpg', '/navigation/3.jpg'];
+      } else {
+        return ['/navigation/1.jpg', '/navigation/2.jpg', '/navigation/4.jpg'];
+      }
+    }
+
+    async function searchFaculty() {
+      const name = document.getElementById('search-name').value.trim();
+      const resultDiv = document.getElementById('result');
+      const navDiv = document.getElementById('navigation-images');
+      if (!name) {
+        resultDiv.innerHTML = '<p>Please enter a name.</p>';
+        navDiv.innerHTML = '';
+        return;
+      }
+      try {
+        const res = await fetch('/search?name=' + encodeURIComponent(name));
+        if (res.status === 404) {
+          resultDiv.innerHTML = '<p>Faculty not found</p>';
+          navDiv.innerHTML = '';
+          return;
+        }
+        const faculty = await res.json();
+        resultDiv.innerHTML = `
+          <img src="${faculty.photoUrl || 'https://via.placeholder.com/150'}" alt="Photo of ${faculty.name}" style="width:150px;height:150px;" />
+          <h3>${faculty.name}</h3>
+          <p>Designation: ${faculty.designation}</p>
+          <p>Block: ${faculty.block}</p>
+          <p>Floor: ${faculty.floor}</p>
+        `;
+        // Navigation images with arrows
+        const navImages = getNavigationImages(faculty.name);
+        navDiv.innerHTML = '';
+        navImages.forEach((url, idx) => {
+          navDiv.innerHTML += `<img src="${url}" alt="Step ${idx + 1}" />`;
+          if (idx < navImages.length - 1) {
+            navDiv.innerHTML += `<span class="arrow">➡️</span>`;
+          }
+        });
+      } catch {
+        resultDiv.innerHTML = '<p>Error searching faculty</p>';
+        navDiv.innerHTML = '';
+      }
+    }
+  </script>
+</body>
+</html>
